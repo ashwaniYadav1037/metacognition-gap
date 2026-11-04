@@ -1,5 +1,7 @@
 # metacognition-gap
 
+[![tests](https://github.com/kishoren18-hue/metacognition-gap/actions/workflows/ci.yml/badge.svg)](https://github.com/kishoren18-hue/metacognition-gap/actions/workflows/ci.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 **Do language models know what they know as well as people do?**
 
 This repo puts language models through the same two-choice-plus-confidence paradigm used in human metacognition studies, then scores models and people with identical code. Each model's metacognitive efficiency (M-ratio = meta-d' / d') is placed inside the distribution of thousands of human participants from the [Confidence Database](https://osf.io/s46pr) (Rahnev et al., 2020), an open collection of 145 confidence studies with roughly 8,800 participants and 4 million trials.
