@@ -24,7 +24,7 @@ Human metacognition research has a well-developed toolkit and decades of finding
 ```bash
 pip install -e ../metad-llm      # optional: pip otherwise fetches it from GitHub
 pip install -e ".[dev]"
-pytest -q                        # 7 tests
+pytest -q
 
 # 1) smoke test with synthetic data
 python scripts/make_synthetic.py --out data/synthetic
@@ -33,9 +33,17 @@ python scripts/run_comparison.py --humans data/synthetic/humans \
 
 # 2) real run
 #    download the Confidence Database from https://osf.io/s46pr into data/confdb/
+#    download BoolQ dev.jsonl (Clark et al., 2019) and convert it to 600 balanced items
+python scripts/prepare_boolq.py path/to/dev.jsonl --out data/boolq_items.csv --max 600
+
 export API_KEY=...
+# verbal 1-4 confidence, same format as the human studies
 python scripts/query_models.py --model <model-name> --base-url <openai-compatible-url> \
-    --items data/your_items.csv --out results/models/<model-name>.jsonl
+    --items data/boolq_items.csv --out results/models/<model-name>-verbal.jsonl
+# token-probability confidence on the same items
+python scripts/query_models.py --model <model-name> --base-url <openai-compatible-url> \
+    --items data/boolq_items.csv --confidence logprob --out results/models/<model-name>-logprob.jsonl
+
 python scripts/run_comparison.py --humans data/confdb --models results/models/*.jsonl --out results/real
 ```
 
@@ -43,7 +51,8 @@ python scripts/run_comparison.py --humans data/confdb --models results/models/*.
 
 ## Design choices worth knowing
 
-* **Verbal 1-4 ratings, not token probabilities, by default.** This matches the human response format. Running the same model under both confidence sources (set `--condition`) is one of the more interesting comparisons.
+* **Two confidence sources per model.** `--confidence verbal` asks for a 1-4 rating, matching the human response format. `--confidence logprob` reads the probability of TRUE vs FALSE from the model's first output token (needs an endpoint that returns `top_logprobs`). Each becomes its own "participant", so you can test whether what a model *says* about its confidence carries the same information as its internal probabilities. To test whether a difference between two conditions is real, run `metad-llm compare` on them.
+* **BoolQ as the item set.** About 3,300 yes/no questions with supporting passages, converted to balanced TRUE/FALSE claims so response bias can't pass for accuracy. Any CSV with `id,statement,label` works too.
 * **Each dataset's own scale is respected.** Discrete scales are ranked per participant; continuous or very fine scales are re-binned into four levels.
 * **The tasks differ.** Most Confidence Database studies are perceptual or memory tasks; models here answer knowledge questions. M-ratio is designed to be comparable across tasks because it normalizes by d', but this is still the biggest caveat, and the README of any results write-up should say so.
 * **Item heterogeneity.** A fixed set of questions with mixed difficulty can push M-ratio above 1 for models. Comparing models to each other on the same item set is on firmer ground than comparing any single model to the human distribution.
@@ -52,9 +61,10 @@ python scripts/run_comparison.py --humans data/confdb --models results/models/*.
 
 ```
 src/metagap/confdb.py   load + normalize Confidence Database files, per-participant fits
-src/metagap/models.py   prompt template, reply parser, OpenAI-compatible client, result loader
+src/metagap/models.py   prompts, reply and logprob parsers, OpenAI-compatible clients, result loader
+src/metagap/datasets.py BoolQ -> balanced TRUE/FALSE items
 src/metagap/compare.py  percentiles, per-dataset summary, comparison figure
-scripts/                query_models.py, run_comparison.py, make_synthetic.py
+scripts/                query_models.py, run_comparison.py, prepare_boolq.py, make_synthetic.py
 data/statements.csv     60 TRUE/FALSE smoke-test statements
 docs/synthetic_demo/    outputs of the synthetic run
 ```
@@ -72,6 +82,10 @@ I study calibration in language models and I'm drawn to cognitive neuroscience, 
 * Rahnev, D., et al. (2020). The Confidence Database. *Nature Human Behaviour*, 4, 317-325.
 * Maniscalco, B., & Lau, H. (2012). A signal detection theoretic approach for estimating metacognitive sensitivity from confidence ratings. *Consciousness and Cognition*, 21(1), 422-430.
 * Fleming, S. M., & Lau, H. C. (2014). How to measure metacognition. *Frontiers in Human Neuroscience*, 8, 443.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and ideas to start with, [CHANGELOG.md](CHANGELOG.md) for what's new, and [SECURITY.md](SECURITY.md) to report a problem privately. If you use this in research, GitHub's "Cite this repository" button (from [CITATION.cff](CITATION.cff)) gives a ready-made citation.
 
 ## License
 

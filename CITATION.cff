@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "metacognition-gap: comparing language model and human metacognition"
+abstract: "Scores language models and human participants from the Confidence Database with identical meta-d' fitting code, to compare model and human metacognitive efficiency."
+type: software
+authors:
+  - family-names: Nuthalapati
+    given-names: Kishore
+repository-code: "https://github.com/kishoren18-hue/metacognition-gap"
+license: MIT
+version: 0.2.0
+date-released: "2026-11-04"
+keywords:
+  - metacognition
+  - confidence database
+  - language models
+  - cognitive science

@@ -2,6 +2,15 @@
 
 from .compare import comparison_figure, human_percentiles, summary
 from .confdb import FitCriteria, UnsupportedDataset, fit_dataset_file, fit_directory, fit_subjects, normalize
-from .models import PROMPT_TEMPLATE, load_model_results, parse_reply, query_openai_compatible
+from .datasets import boolq_to_items
+from .models import (
+    LOGPROB_TEMPLATE,
+    PROMPT_TEMPLATE,
+    load_model_results,
+    parse_logprob_response,
+    parse_reply,
+    query_logprobs_openai_compatible,
+    query_openai_compatible,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"

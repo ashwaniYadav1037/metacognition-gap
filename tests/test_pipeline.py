@@ -96,3 +96,49 @@ def test_models_go_through_same_pipeline_and_get_percentiles(tmp_path):
     # a noise-free observer should beat most noisy humans
     assert pct["human_percentile"].iloc[0] > 70
     assert pct["subject"].iloc[0] == "m | c"
+
+
+def test_parse_logprob_response():
+    import math
+
+    from metagap import parse_logprob_response
+
+    resp = {"choices": [{"logprobs": {"content": [{"token": "TRUE", "logprob": math.log(0.6), "top_logprobs": [
+        {"token": "TRUE", "logprob": math.log(0.6)}, {"token": "FALSE", "logprob": math.log(0.2)},
+        {"token": " True", "logprob": math.log(0.1)}, {"token": "Maybe", "logprob": math.log(0.05)}]}]}}]}
+    ans, conf = parse_logprob_response(resp)
+    assert ans == 1 and conf == pytest.approx(0.7 / 0.9)
+    assert parse_logprob_response({"choices": [{"logprobs": None}]}) is None
+    assert parse_logprob_response({"choices": [{"logprobs": {"content": [
+        {"token": "Hmm", "logprob": -0.1, "top_logprobs": [{"token": "Hmm", "logprob": -0.1}]}]}}]}) is None
+
+
+def test_continuous_logprob_confidence_fits():
+    # logprob runs store confidence in [0.5, 1]; the fitting code bins it like any continuous scale
+    rng = np.random.default_rng(7)
+    _, _, tr = simulate_observer(500, 1.5, 0.3, seed=11)
+    conf = 0.5 + 0.5 * (tr["rating"] - 1) / 3 * 0.98 + rng.uniform(0, 0.005, 500)
+    df = pd.DataFrame({"subject": "m | logprob", "stimulus": tr["stimulus"], "response": tr["response"],
+                       "confidence": conf})
+    res = fit_subjects(df)
+    assert res["included"].iloc[0]
+
+
+def test_boolq_conversion(tmp_path):
+    from metagap import boolq_to_items
+
+    src = tmp_path / "dev.jsonl"
+    rows = [{"question": f"is item {i} true", "passage": "x " * 900, "answer": i % 3 == 0, "title": "t"}
+            for i in range(30)]
+    src.write_text("\n".join(json.dumps(r) for r in rows))
+    out = tmp_path / "items.csv"
+    n = boolq_to_items(src, out, max_items=12)
+    df = pd.read_csv(out)
+    assert n == len(df) == 12
+    assert df["label"].sum() == 6  # balanced
+    assert df["statement"].str.contains("Claim: according to the passage").all()
+    assert df["statement"].str.len().max() < 1400  # long passages truncated
+    with pytest.raises(ValueError):
+        bad = tmp_path / "bad.jsonl"
+        bad.write_text(json.dumps({"q": 1}))
+        boolq_to_items(bad, tmp_path / "o.csv")

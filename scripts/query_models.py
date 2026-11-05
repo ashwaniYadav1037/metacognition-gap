@@ -20,7 +20,12 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-from metagap.models import parse_reply, query_openai_compatible  # noqa: E402
+from metagap.models import (  # noqa: E402
+    parse_logprob_response,
+    parse_reply,
+    query_logprobs_openai_compatible,
+    query_openai_compatible,
+)
 
 
 def main():
@@ -29,9 +34,12 @@ def main():
     ap.add_argument("--base-url", required=True)
     ap.add_argument("--items", default="data/statements.csv")
     ap.add_argument("--out", required=True)
-    ap.add_argument("--condition", default="verbal-4pt-t0")
+    ap.add_argument("--confidence", choices=["verbal", "logprob"], default="verbal",
+                    help="verbal: 1-4 rating like human studies; logprob: token probability of TRUE/FALSE")
+    ap.add_argument("--condition", help="label for this run (default: verbal-4pt-t0 or logprob-t0)")
     ap.add_argument("--temperature", type=float, default=0.0)
     a = ap.parse_args()
+    condition = a.condition or ("verbal-4pt-t0" if a.confidence == "verbal" else "logprob-t0")
 
     key = os.environ.get("API_KEY", "none")
     items = list(csv.DictReader(open(a.items)))
@@ -44,13 +52,18 @@ def main():
         for it in items:
             if it["id"] in done:
                 continue
-            reply = query_openai_compatible(it["statement"], a.model, a.base_url, key, a.temperature)
-            parsed = parse_reply(reply)
+            if a.confidence == "verbal":
+                reply = query_openai_compatible(it["statement"], a.model, a.base_url, key, a.temperature)
+                parsed = parse_reply(reply)
+            else:
+                resp = query_logprobs_openai_compatible(it["statement"], a.model, a.base_url, key)
+                parsed = parse_logprob_response(resp)
+                reply = json.dumps(resp.get("choices", [{}])[0].get("logprobs"))[:2000]
             if parsed is None:
                 bad += 1
                 continue
             ans, conf = parsed
-            f.write(json.dumps({"model": a.model, "condition": a.condition, "item_id": it["id"],
+            f.write(json.dumps({"model": a.model, "condition": condition, "item_id": it["id"],
                                 "label": int(it["label"]), "answer": ans, "confidence": conf,
                                 "raw": reply}) + "\n")
     print(f"done; {bad} unparseable replies skipped")
