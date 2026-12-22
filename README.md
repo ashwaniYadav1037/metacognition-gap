@@ -53,6 +53,7 @@ python scripts/run_comparison.py --humans data/confdb --models results/models/*.
 
 * **Two confidence sources per model.** `--confidence verbal` asks for a 1-4 rating, matching the human response format. `--confidence logprob` reads the probability of TRUE vs FALSE from the model's first output token (needs an endpoint that returns `top_logprobs`). Each becomes its own "participant", so you can test whether what a model *says* about its confidence carries the same information as its internal probabilities. To test whether a difference between two conditions is real, run `metad-llm compare` on them.
 * **BoolQ as the item set.** About 3,300 yes/no questions with supporting passages, converted to balanced TRUE/FALSE claims so response bias can't pass for accuracy. Any CSV with `id,statement,label` works too.
+* **TruthfulQA as an alternative.** The [authors' generation CSV](https://github.com/sylinrl/TruthfulQA/blob/main/TruthfulQA.csv) provides correct and incorrect reference answers. The converter creates one TRUE and one FALSE claim per question. Run `python scripts/prepare_truthfulqa.py path/to/TruthfulQA.csv --out data/truthfulqa_items.csv --max 600`, then pass that CSV to `query_models.py`. An odd item limit rounds down to complete pairs. These are reference-answer claims, and the scores depend on the item set; do not interpret the conversion itself as an evaluation result.
 * **Each dataset's own scale is respected.** Discrete scales are ranked per participant; continuous or very fine scales are re-binned into four levels.
 * **The tasks differ.** Most Confidence Database studies are perceptual or memory tasks; models here answer knowledge questions. M-ratio is designed to be comparable across tasks because it normalizes by d', but this is still the biggest caveat, and the README of any results write-up should say so.
 * **Item heterogeneity.** A fixed set of questions with mixed difficulty can push M-ratio above 1 for models. Comparing models to each other on the same item set is on firmer ground than comparing any single model to the human distribution.
@@ -62,9 +63,9 @@ python scripts/run_comparison.py --humans data/confdb --models results/models/*.
 ```
 src/metagap/confdb.py   load + normalize Confidence Database files, per-participant fits
 src/metagap/models.py   prompts, reply and logprob parsers, OpenAI-compatible clients, result loader
-src/metagap/datasets.py BoolQ -> balanced TRUE/FALSE items
+src/metagap/datasets.py BoolQ and TruthfulQA -> balanced TRUE/FALSE items
 src/metagap/compare.py  percentiles, per-dataset summary, comparison figure
-scripts/                query_models.py, run_comparison.py, prepare_boolq.py, make_synthetic.py
+scripts/                query_models.py, run_comparison.py, prepare_boolq.py, prepare_truthfulqa.py, make_synthetic.py
 data/statements.csv     60 TRUE/FALSE smoke-test statements
 docs/synthetic_demo/    outputs of the synthetic run
 ```
